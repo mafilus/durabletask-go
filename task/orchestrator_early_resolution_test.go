@@ -647,8 +647,8 @@ func Test_BufferedResolution_TerminatedTurnPreservesTermination(t *testing.T) {
 	require.NotNil(t, co)
 	assert.Equal(t, protos.OrchestrationStatus_ORCHESTRATION_STATUS_TERMINATED, co.WorkflowStatus)
 	assert.Empty(t, co.CarryoverEvents, "termination must not carry buffered resolutions into another run")
-	// The fork retains pending actions for backend termination processing
-	// (including child cascade). Do not import the upstream action filter.
+	// Keep the resolved schedule for historical recording without dispatch.
+	// A terminal turn must distinguish this fact from new uncommitted work.
 	assert.Equal(t, 1, countActions(actions, isScheduleTask), "record the resolved schedule; the applier suppresses dispatch")
 	assert.Equal(t, 1, cl.warnsContaining("TaskCompleted for id 7"))
 }
