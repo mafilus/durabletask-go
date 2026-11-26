@@ -368,13 +368,24 @@ func TestWorkflowCompletionAfterCommitIsNotAppliedTwice(t *testing.T) {
 
 func TestDurableTimerSurvivesBackendRestart(t *testing.T) {
 	ctx := context.Background()
+	pgDiagnosticPhase(t, ctx, "timer.setup")
 	workerA := newDurabilityBackend(t, 100*time.Millisecond, 100*time.Millisecond)
 	resetDurabilityTables(t, ctx, workerA)
 
 	visibleAt := time.Now().UTC().Add(250 * time.Millisecond)
+	diagnostic := pgDiagnosticFor(t)
+	if diagnostic != nil {
+		diagnostic.record("timer expected_visible_at=%s", visibleAt.Format(time.RFC3339Nano))
+	}
 	insertWorkflowWithEvent(t, ctx, workerA, durabilityInstanceID, &visibleAt, 7)
 
-	if _, err := workerA.GetWorkflowWorkItem(ctx); !errors.Is(err, errNoWorkItems) {
+	pgDiagnosticPhase(t, ctx, "timer.first_dequeue")
+	first, err := workerA.GetWorkflowWorkItem(ctx)
+	if diagnostic != nil {
+		diagnostic.record("timer first_dequeue now=%s expected_visible_at=%s matching_instance=%t matching_event=%t error_type=%T", time.Now().UTC().Format(time.RFC3339Nano), visibleAt.Format(time.RFC3339Nano), first != nil && string(first.InstanceID) == durabilityInstanceID, first != nil && len(first.NewEvents) == 1 && first.NewEvents[0].GetEventId() == 7, err)
+	}
+	if !errors.Is(err, errNoWorkItems) {
+		diagnostic.timerStored(ctx, workerA)
 		t.Fatalf("timer became visible before due time: %v", err)
 	}
 
@@ -384,7 +395,13 @@ func TestDurableTimerSurvivesBackendRestart(t *testing.T) {
 	workerA.db = nil
 
 	workerB := newDurabilityBackend(t, 100*time.Millisecond, 100*time.Millisecond)
-	if _, err := workerB.GetWorkflowWorkItem(ctx); !errors.Is(err, errNoWorkItems) {
+	pgDiagnosticPhase(t, ctx, "timer.restarted_dequeue")
+	restarted, err := workerB.GetWorkflowWorkItem(ctx)
+	if diagnostic != nil {
+		diagnostic.record("timer restarted_dequeue now=%s expected_visible_at=%s matching_instance=%t error_type=%T", time.Now().UTC().Format(time.RFC3339Nano), visibleAt.Format(time.RFC3339Nano), restarted != nil && string(restarted.InstanceID) == durabilityInstanceID, err)
+	}
+	if !errors.Is(err, errNoWorkItems) {
+		diagnostic.timerStored(ctx, workerB)
 		t.Fatalf("restarted backend observed timer before due time: %v", err)
 	}
 
@@ -421,6 +438,7 @@ func newDurabilityBackend(t *testing.T, workflowLease, activityLease time.Durati
 	)
 	opts.WorkflowLockTimeout = workflowLease
 	opts.ActivityLockTimeout = activityLease
+	configurePGDiagnostic(t, opts)
 
 	be := NewPostgresBackend(opts, backend.DefaultLogger()).(*postgresBackend)
 	if err := be.CreateTaskHub(context.Background()); err != nil {

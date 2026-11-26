@@ -23,6 +23,7 @@ import (
 func TestStressContinueAsNewRacesActivityCompletionsAndExternalDeliveries(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
+	pgDiagnosticPhase(t, ctx, "stress.setup")
 	be := newDurabilityBackendWithMaxConns(t, 2*time.Minute, 2*time.Minute, 32)
 	resetDurabilityTables(t, ctx, be)
 	cl := backend.NewTaskHubClient(be)
@@ -38,8 +39,10 @@ func TestStressContinueAsNewRacesActivityCompletionsAndExternalDeliveries(t *tes
 	applier := runtimestate.NewApplier("stress", "")
 	var accepted, fenced atomic.Int64
 	for i := range executions {
+		pgDiagnosticPhase(t, ctx, fmt.Sprintf("stress.prepare.%d.schedule", i))
 		id, err := cl.ScheduleNewWorkflow(ctx, "stress-boundary", api.WithInstanceID(api.InstanceID(fmt.Sprintf("stress-boundary-%02d", i))))
 		require.NoError(t, err)
+		pgDiagnosticPhase(t, ctx, fmt.Sprintf("stress.prepare.%d.claim", i))
 		turn, err := be.GetWorkflowWorkItem(ctx)
 		require.NoError(t, err)
 		require.Equal(t, id, turn.InstanceID)
@@ -49,9 +52,11 @@ func TestStressContinueAsNewRacesActivityCompletionsAndExternalDeliveries(t *tes
 		actions := stressBoundaryActions(activities, "old-activity", oldFireAt)
 		_, err = applier.Actions(turn.State, nil, actions, nil, nil)
 		require.NoError(t, err)
+		pgDiagnosticPhase(t, ctx, fmt.Sprintf("stress.prepare.%d.complete", i))
 		require.NoError(t, be.CompleteWorkflowWorkItem(ctx, turn))
 		ex := &executions[i]
 		ex.id, ex.done = id, make(chan struct{})
+		pgDiagnosticPhase(t, ctx, fmt.Sprintf("stress.prepare.%d.activities", i))
 		for j := 0; j < activities; j++ {
 			activity, err := be.getActivityWorkItem(ctx)
 			require.NoError(t, err)
@@ -64,6 +69,7 @@ func TestStressContinueAsNewRacesActivityCompletionsAndExternalDeliveries(t *tes
 		require.NoError(t, be.CompleteActivityWorkItem(ctx, ex.old[0]))
 		accepted.Add(1)
 		require.NoError(t, cl.RaiseEvent(ctx, id, "advance"))
+		pgDiagnosticPhase(t, ctx, fmt.Sprintf("stress.prepare.%d.next_claim", i))
 		ex.turn, err = be.GetWorkflowWorkItem(ctx)
 		require.NoError(t, err)
 		ex.turn.State, err = be.GetWorkflowRuntimeState(ctx, ex.turn)
@@ -120,6 +126,7 @@ func TestStressContinueAsNewRacesActivityCompletionsAndExternalDeliveries(t *tes
 			})
 		}
 	}
+	pgDiagnosticPhase(t, ctx, "stress.concurrent")
 	close(start)
 	wg.Wait()
 	close(errs)
