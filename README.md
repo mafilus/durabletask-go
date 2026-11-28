@@ -12,7 +12,7 @@
 > production use. Changes favor compatibility, correctness, and operational
 > safety within this fork over upstream feature parity.
 
-The Durable Task Framework is a lightweight, embeddable engine for writing durable, fault-tolerant business logic (*orchestrations*) as ordinary code. The engine itself is written in Go and intended to be embedded into other Go-based processes. It exposes a gRPC endpoint to support writing durable flows in any language. There are currently SDKs that consume this gRPC endpoint for [.NET](https://github.com/microsoft/durabletask-dotnet) and [Java](https://github.com/microsoft/durabletask-java), with more to come. It's also possible to write orchestrations directly in Go and run them in the local process.
+The Durable Task Framework is a lightweight, embeddable engine for writing durable, fault-tolerant business logic (*orchestrations*) as ordinary code. The engine is written in Go and intended to be embedded into Go-based processes. Orchestrations can run locally through the Go SDK, or clients and workers can communicate with the engine through its gRPC service. Compatibility with external language SDKs requires separate qualification.
 
 The project originated as a Go clone of the [.NET-based Durable Task Framework](https://github.com/Azure/durabletask). It also takes inspiration from the [Go Workflows](https://github.com/cschleiden/go-workflows) project and [Temporal](https://temporal.io/). This fork is designed to be embedded in Go-based processes and sidecar-style deployments; it does not follow the product roadmap or contribution processes of its upstream projects.
 
@@ -98,7 +98,7 @@ logger := backend.DefaultLogger()
 sqliteOptions := sqlite.NewSqliteOptions(sqliteFilePath)
 be := sqlite.NewSqliteBackend(sqliteOptions, logger)
 
-// Create a gRPC server that the language SDKs will connect to
+// Create a gRPC server for remote clients and workers
 grpcServer := grpc.NewServer()
 executor, registerFn := backend.NewGrpcExecutor(be, logger)
 registerFn(grpcServer)
@@ -124,15 +124,21 @@ Note that the Durable Task gRPC service implementation is designed to serve one 
 
 ### Language SDKs for gRPC
 
-The Durable Task Framework for Go currently supports writing orchestrations in the following languages:
+Interoperability with external .NET, Java and Python SDK versions has not been
+qualified for this fork. The projects below are upstream references; their
+presence here does not establish compatibility with a release of this engine.
 
-| Language/Stack | Package | Project Home | Samples |
-| - | - | - | - |
-| .NET | [![NuGet](https://img.shields.io/nuget/v/Microsoft.DurableTask.Client.svg?style=flat)](https://www.nuget.org/packages/Microsoft.DurableTask.Client/) | [GitHub](https://github.com/microsoft/durabletask-dotnet) | [Samples](https://github.com/microsoft/durabletask-dotnet/tree/main/samples) |
-| Java | [![Maven Central](https://img.shields.io/maven-central/v/com.microsoft/durabletask-client?label=durabletask-client)](https://search.maven.org/artifact/com.microsoft/durabletask-client) | [GitHub](https://github.com/microsoft/durabletask-java) | [Samples](https://github.com/microsoft/durabletask-java/tree/main/samples/src/main/java/io/durabletask/samples) |
-| Python | [![PyPI version](https://badge.fury.io/py/durabletask.svg)](https://badge.fury.io/py/durabletask) | [GitHub](https://github.com/microsoft/durabletask-python) | [Samples](https://github.com/microsoft/durabletask-python/tree/main/examples) |
+| Language | External project | Compatibility with this fork |
+| - | - | - |
+| .NET | [microsoft/durabletask-dotnet](https://github.com/microsoft/durabletask-dotnet) | Not qualified |
+| Java | [microsoft/durabletask-java](https://github.com/microsoft/durabletask-java) | Not qualified |
+| Python | [microsoft/durabletask-python](https://github.com/microsoft/durabletask-python) | Not qualified |
 
-More language SDKs are planned to be added in the future. In particular, SDKs for Python and JavaScript/TypeScript. Anyone can theoretically create an SDK using a language that supports gRPC. However, there is not yet a guide for how to do this, so developers would need to reference existing SDK code as a reference. Starting with the Java implementation is recommended. The gRPC API is defined [here](https://github.com/microsoft/durabletask-protobuf).
+The repository's Go/gRPC tests validate its own implementation. Qualifying an
+external SDK requires testing specific SDK and engine versions together,
+including orchestration behavior and worker lifecycle. Matching protobuf
+messages alone is insufficient to establish that compatibility. The protocol
+source used by this fork is the [pinned protobuf submodule](submodules/durabletask-protobuf).
 
 ## Embedded orchestrations
 
@@ -372,7 +378,7 @@ The following is the expected output:
 2022/09/14 17:26:50 activity-processor: waiting for new work items...
 ```
 
-At this point you can use one of the [language SDKs](#language-sdks) mentioned earlier in a separate process to implement and execute durable orchestrations. Those SDKs will connect to port `4001` by default to interact with the Durable Task engine.
+The local gRPC listener uses port `4001`. Before connecting an external language SDK, qualify the specific client/worker version against this fork as described in [Language SDKs for gRPC](#language-sdks-for-grpc).
 
 ### gRPC listener security
 
