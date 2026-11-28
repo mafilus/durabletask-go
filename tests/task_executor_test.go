@@ -1225,9 +1225,10 @@ func Test_Executor_TerminateWhileSuspended(t *testing.T) {
 	executor := task.NewTaskExecutor(r)
 	results, err := executor.ExecuteWorkflow(ctx, iid, []*protos.HistoryEvent{}, newEvents, backend.ExecuteOptions{})
 	require.NoError(t, err)
-	require.Len(t, results.Actions, 2, "Expected the pending timer and the termination action")
-	require.NotNil(t, results.Actions[0].GetCreateTimer())
-	complete := results.Actions[1].GetCompleteWorkflow()
+	// This timer was only proposed in this turn, with no TimerCreated or
+	// resolution in history. Termination must not publish it, even suspended.
+	require.Len(t, results.Actions, 1, "Expected only the termination action")
+	complete := results.Actions[0].GetCompleteWorkflow()
 	require.NotNil(t, complete)
 	require.Equal(t, protos.OrchestrationStatus_ORCHESTRATION_STATUS_TERMINATED, complete.WorkflowStatus)
 }

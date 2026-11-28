@@ -204,6 +204,7 @@ func newDurabilityBackendWithMaxConns(t *testing.T, workflowLease, activityLease
 	opts.WorkflowLockTimeout = workflowLease
 	opts.ActivityLockTimeout = activityLease
 	opts.PgOptions.MaxConns = maxConns
+	configurePGDiagnostic(t, opts)
 
 	be := NewPostgresBackend(opts, backend.DefaultLogger()).(*postgresBackend)
 	if err := be.CreateTaskHub(context.Background()); err != nil {

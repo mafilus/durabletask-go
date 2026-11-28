@@ -18,17 +18,17 @@ The project originated as a Go clone of the [.NET-based Durable Task Framework](
 
 ## Current release
 
-The current stable release is [v1.2.2](https://github.com/mafilus/durabletask-go/releases/tag/v1.2.2).
-It requires Go 1.26.10 or newer, as declared in its
-[go.mod](https://github.com/mafilus/durabletask-go/blob/v1.2.2/go.mod).
+The current stable release is [v1.2.3](https://github.com/mafilus/durabletask-go/releases/tag/v1.2.3).
+It requires Go 1.26.11 or newer, as declared in its
+[go.mod](https://github.com/mafilus/durabletask-go/blob/v1.2.3/go.mod).
 
-If building with Go 1.27, use Go 1.27.3 or newer.
+If building with Go 1.27, use Go 1.27.4 or newer.
 
 ```bash
-go get github.com/mafilus/durabletask-go@v1.2.2
+go get github.com/mafilus/durabletask-go@v1.2.3
 ```
 
-See the [release note](docs/releases/v1.2.2.md) for upgrade instructions and
+See the [release note](docs/releases/v1.2.3.md) for upgrade instructions and
 version-specific validation evidence.
 
 ## Compatibility posture

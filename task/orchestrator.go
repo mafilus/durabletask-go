@@ -1178,6 +1178,11 @@ func (ctx *WorkflowContext) onExecutionTerminated(et *protos.ExecutionTerminated
 		// subsequent terminate events.
 		return nil
 	}
+	// The terminate won (rather than merely being received after Completed/Failed).
+	// No continuation state may be attached to its terminal response.
+	ctx.continuedAsNew = false
+	ctx.continuedAsNewInput = nil
+	ctx.saveBufferedExternalEvents = false
 	return ctx.setCompleteInternal(et.Input, protos.OrchestrationStatus_ORCHESTRATION_STATUS_TERMINATED, nil)
 }
 
@@ -1368,8 +1373,21 @@ func (ctx *WorkflowContext) actions() []*protos.WorkflowAction {
 		return nil
 	}
 
+	// isTerminated also becomes true when a prior Completed/Failed wins.
+	// Only the actual terminal outcome may suppress uncommitted proposals.
+	terminationWon := false
+	for _, a := range ctx.pendingActions {
+		if co := a.GetCompleteWorkflow(); co != nil && co.WorkflowStatus == protos.OrchestrationStatus_ORCHESTRATION_STATUS_TERMINATED {
+			terminationWon = true
+			break
+		}
+	}
+
 	var actions []*protos.WorkflowAction
 	for _, a := range ctx.pendingActions {
+		if terminationWon && a.GetCompleteWorkflow() == nil && !ctx.recordsResolvedWork(a) {
+			continue
+		}
 		// Terminal outcomes remain available, particularly termination and
 		// its backend cascade. Only new work can freeze provisional numbering.
 		if a.GetCompleteWorkflow() == nil && a.GetWorkflowVersionNotAvailable() == nil && ctx.actionIDProvisional(a.Id) {
@@ -1377,7 +1395,7 @@ func (ctx *WorkflowContext) actions() []*protos.WorkflowAction {
 		}
 		actions = append(actions, a)
 		if ctx.continuedAsNew && ctx.saveBufferedExternalEvents {
-			if co := a.GetCompleteWorkflow(); co != nil {
+			if co := a.GetCompleteWorkflow(); co != nil && co.WorkflowStatus == protos.OrchestrationStatus_ORCHESTRATION_STATUS_CONTINUED_AS_NEW {
 				for _, eventList := range ctx.bufferedExternalEvents {
 					for item := eventList.Front(); item != nil; item = item.Next() {
 						e := item.Value.(*protos.HistoryEvent)
@@ -1391,6 +1409,30 @@ func (ctx *WorkflowContext) actions() []*protos.WorkflowAction {
 		return actions[i].Id < actions[j].Id
 	})
 	return actions
+}
+
+// recordsResolvedWork distinguishes a historical schedule awaiting recording
+// from a proposal which would dispatch new work. Only resolutions actually
+// consumed by this context qualify; a buffered orphan or a different task kind
+// must not preserve an unrelated proposal. The applier records these schedules
+// while suppressing dispatch using the corresponding resolution in history.
+func (ctx *WorkflowContext) recordsResolvedWork(a *protos.WorkflowAction) bool {
+	var kind dedup.Kind
+	switch a.WorkflowActionType.(type) {
+	case *protos.WorkflowAction_ScheduleTask:
+		kind = dedup.KindTask
+	case *protos.WorkflowAction_CreateTimer:
+		kind = dedup.KindTimer
+	case *protos.WorkflowAction_CreateChildWorkflow:
+		kind = dedup.KindChild
+	default:
+		// Messages, detached starts, and unknown proposals cannot be justified
+		// by a task/timer/child resolution. Native parent/cascade messages are
+		// produced by the backend, not by these workflow proposals.
+		return false
+	}
+	_, resolved := ctx.resolvedResolutions[resolutionKey{kind: kind, id: a.Id}]
+	return resolved && !ctx.resolutionIDProvisional(a.Id)
 }
 
 // taskRouterFromTarget builds the routing envelope shared by activity and
