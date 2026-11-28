@@ -122,6 +122,21 @@ grpcServer.Serve(lis)
 
 Note that the Durable Task gRPC service implementation is designed to serve one client at a time, just like with any sidecar architecture. Scale out is achieved by adding new pod replicas that contain both the app process and the sidecar (connected to a common database).
 
+### Validated protocol reference
+
+This fork uses the schema from
+[mafilus/durabletask-protobuf](https://github.com/mafilus/durabletask-protobuf).
+The validated `durabletask-go v1.2.3` release pins that repository to
+[`1c452c92d75b59c70176dd105d08638a8215b49c`](https://github.com/mafilus/durabletask-protobuf/tree/1c452c92d75b59c70176dd105d08638a8215b49c),
+which corresponds to tag
+[`v0.7.0`](https://github.com/mafilus/durabletask-protobuf/tree/v0.7.0).
+The same revision is recorded in the
+[protobuf submodule](submodules/durabletask-protobuf).
+
+Validation covers this engine's generated Go code and Go/gRPC behavior against
+that schema revision. External client and worker SDK interoperability requires
+separate qualification, as described below.
+
 ### Language SDKs for gRPC
 
 Interoperability with external .NET, Java and Python SDK versions has not been
@@ -137,8 +152,9 @@ presence here does not establish compatibility with a release of this engine.
 The repository's Go/gRPC tests validate its own implementation. Qualifying an
 external SDK requires testing specific SDK and engine versions together,
 including orchestration behavior and worker lifecycle. Matching protobuf
-messages alone is insufficient to establish that compatibility. The protocol
-source used by this fork is the [pinned protobuf submodule](submodules/durabletask-protobuf).
+messages alone is insufficient to establish that compatibility. Use the
+[validated protocol reference](#validated-protocol-reference) when selecting a
+schema revision for an interoperability qualification.
 
 ## Embedded orchestrations
 
