@@ -338,50 +338,22 @@ attributes, including:
 
 Note that each orchestration is represented as a single span with activities, timers, and sub-orchestrations as child spans. The generated spans contain a variety of attributes that include information such as orchestration instance IDs, task names, task IDs, etc.
 
-## Running integration tests
+## Running tests
 
-You can run pre-built container images to run full integration tests against the durable task host over gRPC.
+This fork maintains the following validation suites:
 
-### .NET Durable Task client SDK tests
+- Go SDK and runtime tests, including SQLite workflows and gRPC transport/recovery.
+- PostgreSQL-backed durability and stress tests.
+- PostgreSQL crash/restart integration tests.
+- OpenTelemetry export tests against a real Collector.
 
-Use the following docker command to run tests against a running worker.
+Database-backed PostgreSQL tests require `POSTGRES_ENABLED=true`. The Collector
+and PostgreSQL crash/restart suites use separate build tags and workflows; a
+successful default test run does not imply that these integration suites ran.
 
-```bash
-docker run -e GRPC_HOST="host.docker.internal" cgillum/durabletask-dotnet-tester:0.5.0-beta
-```
-
-Note that the test assumes the gRPC server can be reached over `localhost` on port `4001` on the host machine. These values can be overridden with the following environment variables:
-
-* `GRPC_HOST`: Use this to change from the default `127.0.0.1` to some other value, for example `host.docker.internal`.
-* `GRPC_PORT`: Set this environment variable to change the default port from `4001` to something else.
-
-If successful, you should see output that looks like the following:
-
-```
-Test run for /root/out/bin/Debug/Microsoft.DurableTask.Tests/net6.0/Microsoft.DurableTask.Tests.dll (.NETCoreApp,Version=v6.0)
-Microsoft (R) Test Execution Command Line Tool Version 17.3.1 (x64)
-Copyright (c) Microsoft Corporation.  All rights reserved.
-
-Starting test execution, please wait...
-A total of 1 test files matched the specified pattern.
-[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.4.3+1b45f5407b (64-bit .NET 6.0.10)
-[xUnit.net 00:00:00.82]   Discovering: Microsoft.DurableTask.Tests
-[xUnit.net 00:00:00.90]   Discovered:  Microsoft.DurableTask.Tests
-[xUnit.net 00:00:00.90]   Starting:    Microsoft.DurableTask.Tests
-  Passed Microsoft.DurableTask.Tests.OrchestrationPatterns.ExternalEvents(eventCount: 100) [6 s]
-  Passed Microsoft.DurableTask.Tests.OrchestrationPatterns.ExternalEvents(eventCount: 1) [309 ms]
-  Passed Microsoft.DurableTask.Tests.OrchestrationPatterns.LongTimer [8 s]
-  Passed Microsoft.DurableTask.Tests.OrchestrationPatterns.SubOrchestration [1 s]
-  ...
-  Passed Microsoft.DurableTask.Tests.OrchestrationPatterns.ActivityFanOut [914 ms]
-[xUnit.net 00:01:01.04]   Finished:    Microsoft.DurableTask.Tests
-  Passed Microsoft.DurableTask.Tests.OrchestrationPatterns.SingleActivity_Async [365 ms]
-
-Test Run Successful.
-Total tests: 33
-     Passed: 33
- Total time: 1.0290 Minutes
-```
+See [Running tests in CONTRIBUTING.md](CONTRIBUTING.md#running-tests) for commands,
+build tags and CI workflows, and the [PostgreSQL test setup](backend/postgres/README.md)
+for the database configuration.
 
 ## Running locally
 
