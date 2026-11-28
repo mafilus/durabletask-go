@@ -26,8 +26,8 @@ intentionally changing the pinned submodule commit.
 
 ## Building the project
 
-Development builds require Go 1.26.10 or newer. When using the Go 1.27 series,
-use Go 1.27.3 or newer to include the same standard-library security fixes.
+Development builds require Go 1.26.11 or newer. When using the Go 1.27 series,
+use Go 1.27.4 or newer to include the same standard-library security fixes.
 The authoritative minimum is declared in `go.mod`, which CI also uses to select
 Go. You can build a standalone
 executable by running `go build` at the project root.
