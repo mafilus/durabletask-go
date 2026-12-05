@@ -124,6 +124,7 @@ func (be *postgresBackend) NextActivityWorkItem(ctx context.Context) (*backend.A
 		Stop:                backoff.Stop,
 		Clock:               backoff.SystemClock,
 	}, ctx)
+	b.Reset()
 
 	for {
 		wi, err := be.getActivityWorkItem(ctx)
@@ -157,6 +158,7 @@ func (be *postgresBackend) NextWorkflowWorkItem(ctx context.Context) (*backend.W
 		Stop:                backoff.Stop,
 		Clock:               backoff.SystemClock,
 	}, ctx)
+	b.Reset()
 
 	for {
 		wi, err := be.GetWorkflowWorkItem(ctx)
